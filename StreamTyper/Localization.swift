@@ -24,6 +24,15 @@ enum LocalizedKey {
     case enter
     case shiftEnter
     case clipboardSlots
+    case editSlots
+    case done
+    case addSlot
+    case slotMinimum
+    case slotLimit
+    case deleteSlot
+    case deleteSlotTitle
+    case deleteSlotMessage
+    case cancel
     case dragToReorder
     case emptySlot
     case clearSlot
@@ -66,14 +75,14 @@ class LanguageManager: ObservableObject {
     func t(_ key: LocalizedKey) -> String {
         return translations[currentLanguage]?[key] ?? translations[.english]?[key] ?? ""
     }
-    
+
     private let translations: [AppLanguage: [LocalizedKey: String]] = [
         .english: [
             .subtitle: "Multi-Slot Clipboard Typer",
             .ready: "Ready",
             .permissionNeeded: "Permission Needed",
             .globalHotkeys: "Global Hotkeys",
-            .hotkeyDescription: "Cmd + Shift + Option + 1-4 = Slots 1-4",
+            .hotkeyDescription: "Cmd + Shift + Option + 1–%d  ·  Type from a slot",
             .typingSpeed: "Typing Speed",
             .speed: "Speed",
             .charsPerSecond: "chars/s",
@@ -83,6 +92,15 @@ class LanguageManager: ObservableObject {
             .enter: "Enter",
             .shiftEnter: "Shift + Enter",
             .clipboardSlots: "Clipboard Slots",
+            .editSlots: "Edit",
+            .done: "Done",
+            .addSlot: "Add Slot",
+            .slotMinimum: "Keep at least %d slots",
+            .slotLimit: "Maximum of %d slots reached",
+            .deleteSlot: "Delete Slot",
+            .deleteSlotTitle: "Delete slot %d?",
+            .deleteSlotMessage: "This will also delete the text in this slot.",
+            .cancel: "Cancel",
             .dragToReorder: "Drag to reorder",
             .emptySlot: "Empty Slot",
             .clearSlot: "Clear Slot",
@@ -107,7 +125,7 @@ class LanguageManager: ObservableObject {
             .ready: "就绪",
             .permissionNeeded: "需要权限",
             .globalHotkeys: "全局热键",
-            .hotkeyDescription: "Cmd + Shift + Option + 1-4 = 槽位 1-4",
+            .hotkeyDescription: "Cmd + Shift + Option + 1–%d  ·  输入对应槽位的内容",
             .typingSpeed: "打字速度",
             .speed: "速度",
             .charsPerSecond: "字符/秒",
@@ -117,6 +135,15 @@ class LanguageManager: ObservableObject {
             .enter: "回车",
             .shiftEnter: "Shift + 回车",
             .clipboardSlots: "剪贴板槽位",
+            .editSlots: "编辑",
+            .done: "完成",
+            .addSlot: "添加槽位",
+            .slotMinimum: "至少保留 %d 个槽位",
+            .slotLimit: "已达到 %d 个槽位的上限",
+            .deleteSlot: "删除槽位",
+            .deleteSlotTitle: "删除槽位 %d？",
+            .deleteSlotMessage: "这个槽位中的文字也会被删除。",
+            .cancel: "取消",
             .dragToReorder: "拖拽排序",
             .emptySlot: "空槽位",
             .clearSlot: "清空槽位",

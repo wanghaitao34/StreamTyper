@@ -26,16 +26,18 @@ struct ClipboardSlot: Identifiable, Hashable {
 
 class Typer: ObservableObject {
     static let shared = Typer()
+    static let minimumSlotCount = 4
+    static let maximumSlotCount = 9
+    private static let slotCountKey = "ClipboardSlotCount"
+    private let defaults: UserDefaults
     
     @Published var typingDelay: Double = 0.03
     @Published var isTyping: Bool = false
     @Published var newlineMode: NewlineMode = .ignore
-    @Published var slots: [ClipboardSlot] = [
-        ClipboardSlot(content: ""),
-        ClipboardSlot(content: ""),
-        ClipboardSlot(content: ""),
-        ClipboardSlot(content: "")
-    ]
+    @Published private(set) var slots: [ClipboardSlot]
+
+    var canAddSlot: Bool { slots.count < Self.maximumSlotCount }
+    var canRemoveSlot: Bool { slots.count > Self.minimumSlotCount }
     
     private var monitor: Any?
     private var mouseMonitor: Any?
@@ -47,7 +49,46 @@ class Typer: ObservableObject {
         set { lock.lock(); defer { lock.unlock() }; _shouldStop = newValue }
     }
     
-    private init() {}
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        // Only remember the count. Slot contents stay in memory for this session.
+        let count = defaults.integer(forKey: Self.slotCountKey)
+        let initialCount = min(max(count, Self.minimumSlotCount), Self.maximumSlotCount)
+        slots = (0..<initialCount).map { _ in
+            ClipboardSlot(content: "")
+        }
+    }
+
+    func addSlot() {
+        guard canAddSlot else { return }
+        slots.append(ClipboardSlot(content: ""))
+        defaults.set(slots.count, forKey: Self.slotCountKey)
+    }
+
+    func removeSlot(id: UUID) {
+        guard canRemoveSlot, let index = slots.firstIndex(where: { $0.id == id }) else { return }
+        slots.remove(at: index)
+        defaults.set(slots.count, forKey: Self.slotCountKey)
+    }
+
+    // An editor may still send a final update after its row was moved or deleted.
+    subscript(contentFor id: UUID) -> String {
+        get { slots.first(where: { $0.id == id })?.content ?? "" }
+        set {
+            guard let index = slots.firstIndex(where: { $0.id == id }) else { return }
+            slots[index].content = newValue
+        }
+    }
+
+    func moveSlot(id: UUID, to destinationID: UUID) {
+        guard id != destinationID,
+              let from = slots.firstIndex(where: { $0.id == id }),
+              let to = slots.firstIndex(where: { $0.id == destinationID }) else { return }
+        var reordered = slots
+        let moved = reordered.remove(at: from)
+        reordered.insert(moved, at: to)
+        slots = reordered
+    }
     
     func typeSlot(index: Int) {
         guard index >= 0 && index < slots.count else { return }
@@ -105,7 +146,7 @@ class Typer: ObservableObject {
     }
     
     private func startMonitoring() {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [self] in
             // Monitor Esc key
             self.monitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 if event.keyCode == 53 { // Esc

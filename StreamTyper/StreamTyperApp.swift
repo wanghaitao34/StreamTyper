@@ -18,7 +18,7 @@ struct StreamTyperApp: App {
 
     init() {
         if AXIsProcessTrusted() {
-            HotKeyManager.shared.registerHotKey()
+            HotKeyManager.shared.start()
         }
     }
     
@@ -36,22 +36,10 @@ struct StreamTyperApp: App {
                 configureWindow()
             }
             .onReceive(permissionTimer) { _ in
-                let newStatus = AXIsProcessTrusted()
-                if newStatus != isTrusted {
-                    isTrusted = newStatus
-                    if newStatus {
-                        HotKeyManager.shared.registerHotKey()
-                    }
-                }
+                refreshPermission()
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                let newStatus = AXIsProcessTrusted()
-                if newStatus != isTrusted {
-                    isTrusted = newStatus
-                    if newStatus {
-                        HotKeyManager.shared.registerHotKey()
-                    }
-                }
+                refreshPermission()
             }
         }
         .defaultSize(width: 540, height: 720)
@@ -61,6 +49,17 @@ struct StreamTyperApp: App {
         }
     }
     
+    private func refreshPermission() {
+        let trusted = AXIsProcessTrusted()
+        guard trusted != isTrusted else { return }
+        isTrusted = trusted
+        if trusted {
+            HotKeyManager.shared.start()
+        } else {
+            HotKeyManager.shared.stop()
+        }
+    }
+
     private func configureWindow() {
         DispatchQueue.main.async {
             for window in NSApplication.shared.windows {

@@ -27,16 +27,23 @@ struct ContentView: View {
         VStack(spacing: 0) {
             HeaderView(isTrusted: isTrusted)
             
-            ScrollView {
-                VStack(spacing: 16) {
-                    LanguageSection()
-                    HotkeysSection()
-                    SpeedControlSection(typer: typer)
-                    NewlineModeSection(typer: typer)
-                    ClipboardSlotsSection(typer: typer)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 16) {
+                        LanguageSection()
+                        HotkeysSection(slotCount: typer.slots.count)
+                        SpeedControlSection(typer: typer)
+                        NewlineModeSection(typer: typer)
+                        ClipboardSlotsSection(typer: typer)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 20)
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 20)
+                .onChange(of: typer.slots.count) { previous, current in
+                    if current > previous, let last = typer.slots.last {
+                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -124,6 +131,7 @@ struct HeaderView: View {
 }
 
 struct HotkeysSection: View {
+    let slotCount: Int
     @ObservedObject var manager = LanguageManager.shared
     
     var body: some View {
@@ -143,7 +151,7 @@ struct HotkeysSection: View {
                     KeyView(symbol: "V", text: "Paste")
                 }
                 
-                Text(manager.t(.hotkeyDescription))
+                Text(String(format: manager.t(.hotkeyDescription), slotCount))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
@@ -212,7 +220,9 @@ struct NewlineModeSection: View {
 struct ClipboardSlotsSection: View {
     @ObservedObject var typer: Typer
     @ObservedObject var manager = LanguageManager.shared
-    @State private var draggedItem: ClipboardSlot?
+    @State private var isEditing = false
+    @State private var draggedID: UUID?
+    @FocusState private var focusedID: UUID?
     
     var body: some View {
         GlassCard {
@@ -220,14 +230,50 @@ struct ClipboardSlotsSection: View {
                 HStack {
                     Text(manager.t(.clipboardSlots))
                         .font(.system(size: 14, weight: .semibold))
-                    Spacer()
-                    Text(manager.t(.dragToReorder))
+                    Text("\(typer.slots.count) / \(Typer.maximumSlotCount)")
                         .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(ContentView.baseBg, in: Capsule())
+                    Spacer()
+                    if isEditing {
+                        Button {
+                            typer.addSlot()
+                            focusedID = typer.slots.last?.id
+                        } label: {
+                            Label(manager.t(.addSlot), systemImage: "plus")
+                        }
+                        .disabled(!typer.canAddSlot)
+                        .help(typer.canAddSlot ? manager.t(.addSlot) :
+                              String(format: manager.t(.slotLimit), Typer.maximumSlotCount))
+                        Button(manager.t(.done)) { isEditing = false }
+                            .buttonStyle(.borderedProminent)
+                    } else {
+                        Text(manager.t(.dragToReorder))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        Button(manager.t(.editSlots)) { isEditing = true }
+                    }
                 }
-                
+                .controlSize(.small)
+
                 ForEach(Array(typer.slots.enumerated()), id: \.element.id) { index, slot in
-                    ClipboardSlotRow(index: index, slot: $typer.slots[index], allSlots: $typer.slots, draggedItem: $draggedItem)
+                    ClipboardSlotRow(
+                        number: index + 1,
+                        id: slot.id,
+                        content: $typer[contentFor: slot.id],
+                        draggedID: $draggedID,
+                        focusedID: $focusedID,
+                        isEditing: isEditing,
+                        canRemove: typer.canRemoveSlot,
+                        remove: { typer.removeSlot(id: slot.id) }
+                    )
+                    .id(slot.id)
+                    .onDrop(of: [.text], delegate: DropViewDelegate(
+                        destinationID: slot.id, typer: typer, draggedID: $draggedID
+                    ))
                 }
             }
         }
@@ -235,43 +281,82 @@ struct ClipboardSlotsSection: View {
 }
 
 struct ClipboardSlotRow: View {
-    let index: Int
-    @Binding var slot: ClipboardSlot
-    @Binding var allSlots: [ClipboardSlot]
-    @Binding var draggedItem: ClipboardSlot?
+    let number: Int
+    let id: UUID
+    @Binding var content: String
+    @Binding var draggedID: UUID?
+    let focusedID: FocusState<UUID?>.Binding
+    let isEditing: Bool
+    let canRemove: Bool
+    let remove: () -> Void
+    @State private var confirmingRemoval = false
     @ObservedObject var manager = LanguageManager.shared
     
     var body: some View {
         HStack {
-            Text("\(index + 1)")
+            if isEditing {
+                Button(role: .destructive) {
+                    if content.isEmpty {
+                        remove()
+                    } else {
+                        confirmingRemoval = true
+                    }
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(canRemove ? Color.red : Color.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!canRemove)
+                .accessibilityLabel("\(manager.t(.deleteSlot)) \(number)")
+                .help(canRemove ? manager.t(.deleteSlot) :
+                      String(format: manager.t(.slotMinimum), Typer.minimumSlotCount))
+            }
+
+            Text("\(number)")
                 .font(.headline)
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
-            
-            TextField(manager.t(.emptySlot), text: $slot.content)
+
+            TextField(manager.t(.emptySlot), text: $content)
                 .textFieldStyle(.roundedBorder)
-            
-            Button(action: {
-                slot.content = ""
-            }) {
-                Image(systemName: "xmark.circle")
+                .focused(focusedID, equals: id)
+
+            if !isEditing {
+                Button {
+                    content = ""
+                } label: {
+                    Image(systemName: "xmark.circle")
+                }
+                .accessibilityLabel("\(manager.t(.clearSlot)) \(number)")
+                .help(manager.t(.clearSlot))
+                .buttonStyle(.borderless)
+                .disabled(content.isEmpty)
             }
-            .help(manager.t(.clearSlot))
-            .buttonStyle(.borderless)
             
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(.secondary)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+                .help(manager.t(.dragToReorder))
+                .onDrag {
+                    draggedID = id
+                    return NSItemProvider(object: id.uuidString as NSString)
+                }
         }
         .padding(8)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(ContentView.baseBg)
         )
-        .onDrag {
-            self.draggedItem = self.slot
-            return NSItemProvider(object: slot.id.uuidString as NSString)
+        .alert(String(format: manager.t(.deleteSlotTitle), number), isPresented: $confirmingRemoval) {
+            Button(manager.t(.deleteSlot), role: .destructive, action: remove)
+            Button(manager.t(.cancel), role: .cancel) {}
+        } message: {
+            Text(manager.t(.deleteSlotMessage))
         }
-        .onDrop(of: [.text], delegate: DropViewDelegate(destinationItem: slot, items: $allSlots, draggedItem: $draggedItem))
     }
 }
 
@@ -369,28 +454,23 @@ struct KeyView: View {
 }
 
 struct DropViewDelegate: DropDelegate {
-    let destinationItem: ClipboardSlot
-    @Binding var items: [ClipboardSlot]
-    @Binding var draggedItem: ClipboardSlot?
+    let destinationID: UUID
+    let typer: Typer
+    @Binding var draggedID: UUID?
     
     func dropUpdated(info: DropInfo) -> DropProposal? {
         return DropProposal(operation: .move)
     }
     
     func performDrop(info: DropInfo) -> Bool {
-        self.draggedItem = nil
+        draggedID = nil
         return true
     }
     
     func dropEntered(info: DropInfo) {
-        guard let draggedItem = self.draggedItem else { return }
-        if draggedItem.id != destinationItem.id {
-            if let from = items.firstIndex(of: draggedItem),
-               let to = items.firstIndex(of: destinationItem) {
-                withAnimation {
-                    items.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
-                }
-            }
+        guard let draggedID else { return }
+        withAnimation {
+            typer.moveSlot(id: draggedID, to: destinationID)
         }
     }
 }

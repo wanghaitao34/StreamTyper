@@ -12,18 +12,18 @@
 
 - **Simulated Typing** — Types text character by character via keyboard event simulation, bypassing apps that block `Cmd+V` paste
 - **Speed Control** — Adjustable typing speed from ~5 to ~200 characters per second
-- **Clipboard Slots** — 4 independent slots to store and manage frequently used text snippets, with drag-to-reorder
+- **Clipboard Slots** — Start with 4 slots. Add up to 9 in total, remove slots, or drag to reorder.
 - **Newline Modes** — Three options: ignore newlines, send Enter, or send Shift+Enter (for chat apps / rich text editors)
 - **Global Hotkeys** — Trigger typing from any app without switching windows:
   - `Cmd + Shift + Option + V` — Type current clipboard
-  - `Cmd + Shift + Option + 1–4` — Type from slot 1–4
+  - `Cmd + Shift + Option + 1–9` — Type from the corresponding slot. Only existing slots use a shortcut.
 - **Bilingual UI** — English and Simplified Chinese interface
 - **Cancellation** — Press `Esc` or click the mouse to stop typing instantly
 
 ## Requirements
 
-- macOS 11.0 (Big Sur) or later
-- Xcode 15+ (to build from source)
+- macOS 26.1 or later (Apple silicon or Intel)
+- Xcode 26.1+ (to build from source)
 - Accessibility permission (required for simulating key presses)
 
 ## Installation
@@ -32,7 +32,7 @@
 
 Download the latest DMG from the [Releases](https://github.com/wanghaitao34/StreamTyper/releases/latest) page. Open the DMG and drag StreamTyper to your Applications folder.
 
-The app is signed and notarized by Apple — no Gatekeeper warnings.
+The release DMG is signed with a Developer ID certificate and notarized by Apple.
 
 ### Build from Source
 
@@ -49,13 +49,21 @@ On first launch, the app will prompt you to grant Accessibility permission in **
 ## Usage
 
 1. Launch StreamTyper and grant Accessibility permission when prompted.
-2. Copy text to your clipboard, or enter text into one of the 4 clipboard slots.
+2. Copy text to your clipboard, or enter text into any clipboard slot.
 3. Switch to the target application where you want to type.
 4. Press the hotkey:
    - `Cmd + Shift + Option + V` to type clipboard contents
-   - `Cmd + Shift + Option + 1` through `4` to type from a slot
+   - `Cmd + Shift + Option + number` to type from a slot (1–9)
 5. StreamTyper will simulate keyboard input character by character.
 6. Press `Esc` or click the mouse at any time to stop.
+
+### Managing slots
+
+Click **Edit** next to **Clipboard Slots**, then **+ Add Slot**. Each click adds one empty slot. The button is disabled at 9 slots. Click a red minus button to remove a slot. If it contains text, confirm the deletion. Click **Done** to finish.
+
+- After deleting or dragging a slot, shortcuts follow the numbers shown on screen. Outside edit mode, click ⓧ to clear the text and keep the slot.
+- The default and minimum are 4 slots. At 4, the minus buttons are disabled.
+- The app remembers the slot count across launches. Slot text is cleared when you quit.
 
 ### Settings
 
